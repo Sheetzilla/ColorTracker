@@ -10,8 +10,8 @@ import {
   collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, deleteField,
   query, where, getDocs
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=47";   // ?v= = app version, same as in index.html / sw.js
-import { ANIMALS } from "./animals.js?v=47";
+import { firebaseConfig } from "./firebase-config.js?v=48";   // ?v= = app version, same as in index.html / sw.js
+import { ANIMALS } from "./animals.js?v=48";
 
 /* =========================================================
    Firebase
@@ -1939,6 +1939,10 @@ document.addEventListener("pointerdown", (e) => {
   if (!src || drag) return;
   if (e.pointerType === "mouse" && e.button !== 0) return;
   if (multi && multi.max >= 2) return;
+  if (e.pointerType === "mouse") {   // no text selection may start from a mouse press on a dot or square
+    e.preventDefault();
+    window.getSelection()?.removeAllRanges();
+  }
 
   drag = {
     kind: src.dataset.drag, id: src.dataset.id, el: src,
@@ -1981,6 +1985,8 @@ window.addEventListener("pointercancel", (e) => {
 });
 
 document.addEventListener("contextmenu", (e) => { if (e.target.closest("[data-drag]")) e.preventDefault(); });
+// The app does its own dragging: never let the browser start its own drag (the faded "ghost" copy of the page).
+document.addEventListener("dragstart", (e) => e.preventDefault());
 
 function dragBaseColor() {
   if (drag.kind === "activity") return state.activities.get(drag.id)?.color || "#9aa0a6";

@@ -271,6 +271,11 @@ button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .calendar.no-wk .wk-toggle svg, .wk-toggle.turning svg { transform: rotate(-90deg); }
 /* the calendar's text isn't meant for selecting (mouse drags change the month) */
 .calendar { user-select: none; -webkit-user-select: none; }
+/* the whole app: no accidental text selection while dragging with a mouse.
+   Text fields and the privacy / help text can still be selected and copied. */
+body { user-select: none; -webkit-user-select: none; }
+input, textarea, [contenteditable], #whyDialog p, #whyDialog li, .gesture-help p { user-select: text; -webkit-user-select: text; }
+img, svg { -webkit-user-drag: none; }
 body.mouse-swiping, body.mouse-swiping * { cursor: var(--c-pointer) !important; }
 /* swiping: the next month/week is laid next to the current one and slides in */
 .calendar { position: relative; overflow-x: clip; }
