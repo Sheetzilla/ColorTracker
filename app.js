@@ -10,8 +10,8 @@ import {
   collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, deleteField,
   query, where, getDocs
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=46";   // ?v= = app version, same as in index.html / sw.js
-import { ANIMALS } from "./animals.js?v=46";
+import { firebaseConfig } from "./firebase-config.js?v=47";   // ?v= = app version, same as in index.html / sw.js
+import { ANIMALS } from "./animals.js?v=47";
 
 /* =========================================================
    Firebase
@@ -916,6 +916,31 @@ function fitDots() {
   }
   updateDotArrows();
 }
+// A calendar square was tapped: its activity's dot in the top row says "I'm here"
+// (scrolling the row first if the dot is out of view).
+function pointToDot(activityId) {
+  const box = $("#dots");
+  const dot = box.querySelector(`.dot[data-id="${activityId}"]`);
+  if (!dot) return;   // removed activity (sessions kept): no dot to show
+  const b = box.getBoundingClientRect(), r = dot.getBoundingClientRect();
+  let wait = 0;
+  if (r.left < b.left + 2 || r.right > b.right - 2) {
+    const shift = r.left < b.left + 2 ? r.left - b.left - 4 : r.right - b.right + 4;
+    box.scrollTo({ left: box.scrollLeft + shift, behavior: "smooth" });
+    wait = 380;   // let the row slide first
+  }
+  const a = state.activities.get(activityId);
+  if (a) dot.style.setProperty("--ring", a.color);
+  setTimeout(() => {
+    dot.classList.remove("im-here");
+    void dot.offsetWidth;   // restart the animation if it's already running
+    dot.classList.add("im-here");
+  }, wait);
+}
+$("#dots").addEventListener("animationend", (e) => {
+  if (e.animationName === "im-ring") e.target.classList.remove("im-here");   // the ring is the longer of the two
+});
+
 function dotStep() {
   const box = $("#dots");
   if (!box.children.length) return 0;
@@ -2272,7 +2297,11 @@ function puff(x, y, color) {
 }
 
 function handleTap(d) {
-  if (d.kind === "session") openSessionPopover(d.id, d.el);
+  if (d.kind === "session") {
+    openSessionPopover(d.id, d.el);
+    const s = state.sessions.get(d.id);
+    if (s) pointToDot(s.activityId);
+  }
   else if (d.fromDot) openActivityInfo(d.id, d.el);
   else { closeDrawer(); openActivityDialog(d.id); }
 }

@@ -235,6 +235,12 @@ button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .add-dot svg { width: 42%; height: 42%; display: block; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; pointer-events: none; }
 .add-dot:hover { color: var(--text); }
 /* reordering: the dragged dot's spot in the row shows as a faint ring */
+/* "I'm here": a calendar square was tapped, its dot bounces and sends out a ring in its colour */
+.dot.im-here { position: relative; animation: im-here .55s cubic-bezier(.3,1.5,.5,1); }
+.dot.im-here::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  animation: im-ring .75s ease-out forwards; }
+@keyframes im-here { 0% { transform: scale(1); } 35% { transform: scale(1.2); } 65% { transform: scale(.94); } 100% { transform: scale(1); } }
+@keyframes im-ring { from { box-shadow: 0 0 0 0 var(--ring, #9aa0a6); opacity: .85; } to { box-shadow: 0 0 0 7px var(--ring, #9aa0a6); opacity: 0; } }
 .dot.reorder-slot { background: transparent !important; box-shadow: inset 0 0 0 2px var(--line); transform: none !important; }
 
 /* draggable things: no text selection, no long-press menu */
