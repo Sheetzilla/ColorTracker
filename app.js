@@ -10,8 +10,8 @@ import {
   collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, deleteField,
   query, where, getDocs
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=53";   // ?v= = app version, same as in index.html / sw.js
-import { ANIMALS } from "./animals.js?v=53";
+import { firebaseConfig } from "./firebase-config.js?v=54";   // ?v= = app version, same as in index.html / sw.js
+import { ANIMALS } from "./animals.js?v=54";
 
 /* =========================================================
    Firebase
