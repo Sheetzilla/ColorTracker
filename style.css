@@ -737,3 +737,9 @@ html.night img:not([src*="og-image"]) { opacity: .95; }
 .tipjar-nums { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
 .tipjar-nums strong { color: var(--blue); font-weight: 500; }
 html.night .code-msg.ok { color: #7fd6a0; }
+/* night mode: month title and the + button were too close to the background */
+html.night .title { color: var(--text); }
+html.night .add-dot { color: var(--text); box-shadow: inset 0 0 0 2px #6c7177; }
+html.night .why-link:hover { color: #9cc0ff; }
+html.night .btn.danger { border-color: #6b3330; }
+html.night .match-mark, html.night .error.ok { color: #7fd6a0 !important; }
