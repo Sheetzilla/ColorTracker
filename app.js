@@ -10,8 +10,8 @@ import {
   collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, deleteField,
   query, where, getDocs
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=48";   // ?v= = app version, same as in index.html / sw.js
-import { ANIMALS } from "./animals.js?v=48";
+import { firebaseConfig } from "./firebase-config.js?v=53";   // ?v= = app version, same as in index.html / sw.js
+import { ANIMALS } from "./animals.js?v=53";
 
 /* =========================================================
    Firebase
@@ -543,6 +543,7 @@ function subscribe() {
   // Your settings that sync between devices (e.g. the session length buttons).
   unsubs.push(onSnapshot(docRef("settings", "prefs"), (snap) => {
     const p = snap.exists() ? snap.data() : null;
+    setNightUnlocked(!!(p && p.nightUnlocked));
     state.lengths = validLengths(p && p.lengths) || DEFAULT_LENGTHS.slice();
     renderLengthInputs();
     if (dlg.open) updatePreview();
@@ -1360,6 +1361,104 @@ setupFold("#activitiesToggle", "#activitiesBody", "ct-fold-activities-v2", false
 setupFold("#backupToggle", "#backupBody", "ct-fold-backup", false);
 setupFold("#settingsToggle", "#settingsBody", "ct-fold-settings", false);
 setupFold("#installToggle", "#installBody", "ct-fold-install", false);
+setupFold("#supportToggle", "#supportBody", "ct-fold-support", false);
+
+/* ---------- Tip jar: the same monthly total as on the ColorTracker shop page ---------- */
+const TIPJAR_URL = "https://sleetsheet.com/wp-json/sleet/v1/tipjar";
+let tipJarAt = 0;
+const euro = (n) => new Intl.NumberFormat("fi-FI", { style: "currency", currency: "EUR" }).format(n);
+async function loadTipJar() {
+  if ($("#supportBody").classList.contains("hidden") || Date.now() - tipJarAt < 5 * 60e3) return;
+  tipJarAt = Date.now();
+  try {
+    const res = await fetch(TIPJAR_URL, { cache: "no-store" });
+    if (!res.ok) throw new Error(res.status);
+    const d = await res.json();
+    const raised = Number(d.raised) || 0, goal = Number(d.goal) || 10;
+    const pct = Math.max(0, Math.min(100, Math.round(raised / goal * 100)));
+    $("#tipFill").style.width = pct + "%";
+    $(".tipjar-track").setAttribute("aria-valuenow", String(pct));
+    $("#tipPct").textContent = raised >= goal ? "" : pct + "%";
+    $("#tipNums").innerHTML = raised >= goal
+      ? "Goal reached! Thank you ♥"
+      : `<strong>${euro(raised)}</strong> raised this month of ${euro(goal)}`;
+    $("#tipJar").classList.remove("hidden");
+  } catch {
+    tipJarAt = 0;                       // try again next time the section opens
+    $("#tipJar").classList.add("hidden");
+  }
+}
+$("#supportToggle").addEventListener("click", () => setTimeout(loadTipJar, 0));
+$("#menuBtn")?.addEventListener("click", () => setTimeout(loadTipJar, 50));
+
+/* ---------- Night mode: unlocked with a supporter code, turned on/off with the moon in the profile menu ----------
+   The unlock is saved with the user's settings (so it follows them to other devices);
+   on/off is remembered on each device. The code is only kept as a hash (not readable at a glance). */
+const NIGHT_HASH = "697a2ec8e38df34c59166c9830524e6e95a8b1115cc89329f646ac7de5fd334f";
+const NIGHT_KEY = "ct-night", NIGHT_UNLOCK_KEY = "ct-night-unlocked";
+let nightUnlocked = false;
+try { nightUnlocked = localStorage.getItem(NIGHT_UNLOCK_KEY) === "1"; } catch { /* ignore */ }
+
+// "Look here" rings after unlocking
+const HINT_AVATAR = "ct-hint-night-avatar", HINT_MOON = "ct-hint-night-moon";
+function hintOn(key) { try { return nightUnlocked && localStorage.getItem(key) === "1"; } catch { return false; } }
+function setHint(key, on) {
+  try { if (on) localStorage.setItem(key, "1"); else localStorage.removeItem(key); } catch { /* ignore */ }
+  applyHints();
+}
+function applyHints() {
+  $("#userBtn").classList.toggle("hint-ring", hintOn(HINT_AVATAR));
+  document.querySelectorAll('#popover .night-btn').forEach((b) => b.classList.toggle("hint-ring", hintOn(HINT_MOON)));
+}
+
+function nightOn() {
+  try { return nightUnlocked && localStorage.getItem(NIGHT_KEY) === "1"; } catch { return false; }
+}
+function applyNight() {
+  const on = nightOn();
+  document.documentElement.classList.toggle("night", on);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = on ? "#1d2024" : "#ffffff";
+}
+function setNightUnlocked(v) {
+  if (v === nightUnlocked) return;
+  nightUnlocked = v;
+  try { localStorage.setItem(NIGHT_UNLOCK_KEY, v ? "1" : "0"); } catch { /* ignore */ }
+  applyNight();
+  applyHints();
+  popEl.dataset.built = "";   // the profile menu gets (or loses) its moon
+  if (pop && pop.type === "user") renderPopover();
+}
+function setNight(on) {
+  try { localStorage.setItem(NIGHT_KEY, on ? "1" : "0"); } catch { /* ignore */ }
+  applyNight();
+}
+async function sha256(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+$("#codeForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = $("#codeMsg");
+  const code = $("#codeInput").value.trim().toLowerCase();
+  msg.classList.remove("ok");
+  if (!code) { msg.textContent = "Write the code first."; return; }
+  let ok = false;
+  try { ok = (await sha256(code)) === NIGHT_HASH; } catch { /* very old browser */ }
+  if (!ok) { msg.textContent = "That code didn't work."; return; }
+  msg.textContent = "Night mode unlocked 🌙";
+  msg.classList.add("ok");
+  $("#codeInput").value = "";
+  setNightUnlocked(true);
+  // Don't switch it on: show where it lives. Red pulsing rings on the profile picture and the moon,
+  // until each has been looked at (remembered across reloads).
+  setHint(HINT_AVATAR, true);
+  setHint(HINT_MOON, true);
+  toast("Night mode can be turned on from user settings.", 5000);
+  if (state.user) setDoc(docRef("settings", "prefs"), { nightUnlocked: true }, { merge: true }).catch(onDbError);
+});
+applyNight();
+applyHints();
 
 $("#galleryToggle").addEventListener("click", () => {
   galleryOpen = !galleryOpen;
@@ -2409,7 +2508,7 @@ function openPopover(p, anchor, mode) {
 }
 const openSessionPopover = (id, anchor) => openPopover({ type: "session", id }, anchor, "side");
 const openActivityInfo = (id, anchor) => openPopover({ type: "activity", id }, anchor, "below");
-const openUserPopover = () => openPopover({ type: "user" }, $("#userBtn"), "below-right");
+const openUserPopover = () => { setHint(HINT_AVATAR, false); openPopover({ type: "user" }, $("#userBtn"), "below-right"); };
 
 function closePopover() {
   pop = null;
@@ -2478,8 +2577,12 @@ function renderPopover() {
       topEl.textContent = "–";
     }
   } else if (pop.type === "user") {
-    if (popEl.dataset.built !== "user") {
-      const privacy = `<button class="why-link pop-privacy" data-act="privacy">Privacy &amp; sign-in info</button>`;
+    if (popEl.dataset.built !== "user" + hintOn(HINT_MOON)) {
+      const ring = hintOn(HINT_MOON) ? " hint-ring" : "";
+      const moon = !nightUnlocked ? "" : nightOn()
+        ? `<button class="night-btn${ring}" data-act="night" aria-label="Turn off night mode"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></svg></button>`
+        : `<button class="night-btn${ring}" data-act="night" aria-label="Turn on night mode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>`;
+      const privacy = `<div class="pop-foot"><button class="why-link pop-privacy" data-act="privacy">Privacy &amp; sign-in info</button>${moon}</div>`;
       const trash = `<button class="trash-btn" data-act="danger" aria-label="Delete user and all data"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg></button>`;
       if (isGuest()) {
         popEl.innerHTML = `<p class="pop-email pop-guest">User not logged in</p>` +
@@ -2495,7 +2598,7 @@ function renderPopover() {
         daysEl.textContent = left === null ? "" : left <= 0 ? "Deleted today." : left === 1 ? "Deleted in 1 day." : `Deleted in ${left} days.`;
         daysEl.classList.toggle("urgent", left !== null && left <= 3);
       }
-      popEl.dataset.built = "user";
+      popEl.dataset.built = "user" + hintOn(HINT_MOON);
     }
   }
   popEl.classList.remove("hidden");
@@ -2544,6 +2647,7 @@ popEl.addEventListener("click", (e) => {
   if (btn.dataset.act === "login") { closePopover(); closeDrawer(); return showSignin(true); }
   if (btn.dataset.act === "danger") { closePopover(); return openDanger(); }
   if (btn.dataset.act === "privacy") { closePopover(); return $("#whyDialog").showModal(); }
+  if (btn.dataset.act === "night") { setHint(HINT_MOON, false); setNight(!nightOn()); popEl.dataset.built = ""; return renderPopover(); }
   if (btn.dataset.act === "edit") { const id = pop.id; closePopover(); return openActivityDialog(id); }
   // The info popup stays open behind the question and closes only if the delete goes ahead.
   if (btn.dataset.act === "delactivity") return requestDeleteActivity(pop.id, () => closePopover());

@@ -4,6 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
+  <script>
+    // Night mode before anything draws, so the page doesn't flash white.
+    try { if (localStorage.getItem("ct-night-unlocked") === "1" && localStorage.getItem("ct-night") === "1") {
+      document.documentElement.classList.add("night");
+      document.querySelector('meta[name="theme-color"]').content = "#1d2024";
+    } } catch (e) {}
+  </script>
   <title>ColorTracker</title>
   <meta name="description" content="Log your sessions and watch your month fill with colour.">
   <!-- Link previews (Discord, WhatsApp, LinkedIn…). The picture needs the full web address. -->
@@ -30,7 +37,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap" rel="stylesheet">
   <!-- ?v= is the app version: raised with every update (also in app.js imports and sw.js),
        so the browser always loads files that belong together. -->
-  <link rel="stylesheet" href="style.css?v=48">
+  <link rel="stylesheet" href="style.css?v=53">
 </head>
 <body>
   <div id="loading" class="loading">Loading…</div>
@@ -263,6 +270,28 @@
       <p><b>Click</b> the arrow before "Mon" to hide or show week numbers. On a phone, <b>double-tap</b> the left edge of the calendar (week numbers or Monday) instead. There is also a switch in Settings.</p>
       <p><b>Tap</b> the animal to shuffle its dots. Tap again to put them back in order.</p>
     </div>
+    <div class="support fold">
+      <button id="supportToggle" class="gallery-toggle" type="button" aria-expanded="false" aria-controls="supportBody">
+        <span>Support project</span><span class="chev" aria-hidden="true">›</span>
+      </button>
+      <div id="supportBody" class="fold-body support-body hidden">
+        <p class="hint">Like ColorTracker? Support the project and unlock night mode as a thank-you.</p>
+        <a class="btn primary support-link" href="https://sleetsheet.com/product/color-tracker/" target="_blank" rel="noopener">Support the project</a>
+        <form id="codeForm" class="code-row" novalidate>
+          <input id="codeInput" type="text" placeholder="Supporter code" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Supporter code">
+          <button class="btn" type="submit">Unlock</button>
+        </form>
+        <p id="codeMsg" class="code-msg" role="status"></p>
+        <a id="tipJar" class="tipjar hidden" href="https://sleetsheet.com/product/color-tracker/" target="_blank" rel="noopener" title="Open the support page">
+          <p class="tipjar-title">Tip jar</p>
+          <div class="tipjar-row">
+            <div class="tipjar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div id="tipFill" class="tipjar-fill"></div></div>
+            <span id="tipPct" class="tipjar-pct"></span>
+          </div>
+          <p id="tipNums" class="tipjar-nums"></p>
+        </a>
+      </div>
+    </div>
     <div class="drawer-foot">
       <div class="foot-brand"><div class="logo tiny" aria-hidden="true"><i></i><i></i><i></i><i></i></div><span>ColorTracker</span></div>
       <p id="drawerCopyright" class="drawer-copyright"></p>
@@ -369,6 +398,6 @@
 
   <div id="toast" class="toast hidden" popover="manual" role="status"></div>
 
-  <script type="module" src="app.js?v=48"></script>
+  <script type="module" src="app.js?v=53"></script>
 </body>
 </html>
