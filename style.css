@@ -528,6 +528,9 @@ body.dragging, body.dragging * { cursor: var(--c-drag, grabbing) !important; }
   padding: 6px; border: 1px solid var(--line); border-radius: 10px;
 }
 .pop-dur .icon-btn { border: 1px solid var(--line); width: 34px; height: 34px; font-size: 20px; }
+.pop-dur input { background: var(--surface); color: var(--text); transition: border-color .15s, background .15s; }
+.pop-dur input.bad { border-color: var(--red); background: rgba(229,55,43,.12); }
+.pop-unit { min-width: 26px; }
 .pop-pretty { color: var(--muted); font-size: 13px; margin: 6px 0 0 30px; }
 .pop-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .gallery-dl { margin-top: 16px; }

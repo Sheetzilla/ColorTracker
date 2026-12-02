@@ -10,8 +10,8 @@ import {
   collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, deleteField,
   query, where, getDocs
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=54";   // ?v= = app version, same as in index.html / sw.js
-import { ANIMALS } from "./animals.js?v=54";
+import { firebaseConfig } from "./firebase-config.js?v=55";   // ?v= = app version, same as in index.html / sw.js
+import { ANIMALS } from "./animals.js?v=55";
 
 /* =========================================================
    Firebase
@@ -84,12 +84,16 @@ function fmtMinutes(m) {
   return r ? `${h} h ${r} min` : `${h} h`;
 }
 // Reads a length the way people write it: "90", "1:30", "2h", "1h 30", "1.5h", "45 min". Returns minutes or null.
+// "1:15", "1.15" and "1,15" all mean 1 h 15 min. One digit after the separator means tens: "1:5" = 1 h 50 min.
 function parseDuration(text) {
   const t = String(text ?? "").trim().toLowerCase().replace(",", ".");
   if (!t) return null;
   let m = null, r;
   if (/^\d+$/.test(t)) m = Number(t);
-  else if ((r = t.match(/^(\d+):([0-5]?\d)$/))) m = Number(r[1]) * 60 + Number(r[2]);
+  else if ((r = t.match(/^(\d*)[:.](\d{1,2})$/))) {
+    const mins = r[2].length === 1 ? Number(r[2]) * 10 : Number(r[2]);
+    if (mins < 60) m = Number(r[1] || 0) * 60 + mins;
+  }
   else if ((r = t.match(/^(?:(\d+(?:\.\d+)?)\s*h(?:ours?|rs?)?)?\s*(?:(\d+)\s*(?:m|min|mins|minutes?)?)?$/)) && (r[1] || r[2])) {
     m = Math.round(Number(r[1] || 0) * 60 + Number(r[2] || 0));
   }
@@ -2480,8 +2484,8 @@ const SESSION_HTML = `
   </div>
   <div class="pop-dur">
     <button class="icon-btn" data-step="-15" aria-label="15 minutes less">−</button>
-    <input type="number" min="5" max="1440" step="5" aria-label="Minutes">
-    <span>min</span>
+    <input type="text" inputmode="decimal" autocomplete="off" aria-label="Length: minutes, or hours:minutes like 1:15">
+    <span class="pop-unit">min</span>
     <button class="icon-btn" data-step="15" aria-label="15 minutes more">+</button>
   </div>
   <div class="pop-pretty"></div>
@@ -2528,7 +2532,8 @@ function renderPopover() {
     popEl.querySelector(".pop-dot").style.background = shade(a.color, s.minutes);
     popEl.querySelector(".pop-name").textContent = a.name;
     const inp = popEl.querySelector("input");
-    if (document.activeElement !== inp) inp.value = s.minutes;
+    if (document.activeElement !== inp) inp.value = boxDuration(s.minutes);   // 20 or 1:15
+    popEl.querySelector(".pop-unit").textContent = s.minutes < 60 ? "min" : "h";
     popEl.querySelector(".pop-pretty").textContent = fmtMinutes(s.minutes);
   } else if (pop.type === "activity") {
     const a = state.activities.get(pop.id);
@@ -2672,8 +2677,31 @@ popEl.addEventListener("click", (e) => {
   }
 });
 
+// Length field: "20", "75", "1:15", "1.15", "1h 15"… saved on Enter or when leaving the field
 popEl.addEventListener("change", (e) => {
-  if (e.target.matches("input") && pop && pop.type === "session") setMinutes(pop.id, Number(e.target.value));
+  if (!e.target.matches(".pop-dur input") || !pop || pop.type !== "session") return;
+  const s = state.sessions.get(pop.id);
+  const m = parseDuration(e.target.value);
+  if (!m || m > 1440) {   // can't read it: flash red and put the old value back
+    e.target.classList.add("bad");
+    setTimeout(() => e.target.classList.remove("bad"), 900);
+    if (s) e.target.value = boxDuration(s.minutes);
+    return;
+  }
+  setMinutes(pop.id, m);
+  e.target.value = boxDuration(Math.min(1440, Math.max(5, m)));
+});
+popEl.addEventListener("keydown", (e) => {
+  if (!e.target.matches(".pop-dur input") || !pop || pop.type !== "session") return;
+  if (e.key === "Enter") { e.preventDefault(); e.target.blur(); return; }
+  if (e.key === "ArrowUp" || e.key === "ArrowDown") {   // computers: arrow keys change it by 5 min
+    e.preventDefault();
+    const s = state.sessions.get(pop.id);
+    if (!s) return;
+    const m = (parseDuration(e.target.value) || s.minutes) + (e.key === "ArrowUp" ? 5 : -5);
+    setMinutes(pop.id, m);
+    e.target.value = boxDuration(Math.min(1440, Math.max(5, m)));
+  }
 });
 
 $("#userBtn").addEventListener("click", () => (pop && pop.type === "user" ? closePopover() : openUserPopover()));
