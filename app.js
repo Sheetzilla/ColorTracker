@@ -10,8 +10,8 @@ import {
   collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, deleteField,
   query, where, getDocs
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js?v=55";   // ?v= = app version, same as in index.html / sw.js
-import { ANIMALS } from "./animals.js?v=55";
+import { firebaseConfig } from "./firebase-config.js?v=56";   // ?v= = app version, same as in index.html / sw.js
+import { ANIMALS } from "./animals.js?v=56";
 
 /* =========================================================
    Firebase
@@ -1379,13 +1379,15 @@ async function loadTipJar() {
     if (!res.ok) throw new Error(res.status);
     const d = await res.json();
     const raised = Number(d.raised) || 0, goal = Number(d.goal) || 10;
+    // "this year" / "this month" / "so far": the wording comes from the shop's snippet, so both always match
+    const label = typeof d.label === "string" ? d.label.replace(/[<>&]/g, "") : "this year";
     const pct = Math.max(0, Math.min(100, Math.round(raised / goal * 100)));
     $("#tipFill").style.width = pct + "%";
     $(".tipjar-track").setAttribute("aria-valuenow", String(pct));
     $("#tipPct").textContent = raised >= goal ? "" : pct + "%";
     $("#tipNums").innerHTML = raised >= goal
       ? "Goal reached! Thank you ♥"
-      : `<strong>${euro(raised)}</strong> raised this month of ${euro(goal)}`;
+      : `<strong>${euro(raised)}</strong> raised${label ? " " + label : ""} of ${euro(goal)}`;
     $("#tipJar").classList.remove("hidden");
   } catch {
     tipJarAt = 0;                       // try again next time the section opens
